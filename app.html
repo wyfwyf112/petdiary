@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>毛孩子日记</title>
-<meta name="app-version" content="1.1.0">
-<meta name="min-shell" content="2">
+<meta name="app-version" content="1.1.1">
+<meta name="min-shell" content="3">
 <meta name="theme-color" content="#ff7a2f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="毛孩子日记">
@@ -321,7 +321,7 @@ renderPet();renderHist();
 if(S.current){line.setLatLngs(S.current.points.map(p=>gcj(p[0],p[1])));tick=setInterval(upd,1000);toast('接着上次的遛狗继续记录');keepAwake()}
 upd();startWatch();
 if(NATIVE)$('tip').textContent='出门时点一下，回家后再点一下。记录时可以锁屏放口袋，通知栏会显示“正在记录遛狗路线”。小米、华为、OPPO、vivo 等手机请在设置里允许本 App 后台运行、不限制省电，否则锁屏久了可能被系统停掉。';
-const U=window.PetUpdater;$('verTxt').textContent='当前版本 '+(U?U.version:'1.1.0');
+const U=window.PetUpdater;$('verTxt').textContent='当前版本 '+(U?U.version:"1.1.1");
 $('updBtn').onclick=async()=>{if(!U){toast('这个版本不支持在线更新');return}$('updBtn').disabled=true;$('updBtn').textContent='检查中…';
   try{const r=await U.check(true);toast(r)}catch(e){toast('检查失败，请稍后再试')}$('updBtn').disabled=false;$('updBtn').textContent='检查更新'};
 window.__toast=toast;window.__petOK=1;
