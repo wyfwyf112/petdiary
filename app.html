@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>毛孩子日记</title>
+<meta name="app-version" content="1.1.0">
+<meta name="min-shell" content="2">
+<meta name="theme-color" content="#ff7a2f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="毛孩子日记">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+/* VOICE: 温柔、轻松，像随手翻的小本子
+   IDEA: 狗狗的散步手账，一页一次出门
+   PICTURE: 地图上的路线 + 一个大大的出门按钮
+   COLOUR: 暖白底，太阳橙为主，深蓝灰为辅
+   LAYOUT: 手机单栏，底部三个标签 */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf4,#17130f);--card:light-dark(#fff,#221c17);--ink:light-dark(#2b2118,#f6ede4);--mute:light-dark(#8a7a6b,#b3a291);--line:light-dark(#f0e4d6,#352b22);--o:#ff7a2f;--o2:light-dark(#ffe9da,#4a2a17);--b:light-dark(#2f4858,#9cc3d9);--red:#d9480f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{padding:calc(14px + env(safe-area-inset-top)) 18px 6px;display:flex;align-items:center;gap:12px}
+header h1{font-size:22px;margin:0;line-height:1.2}
+header .ava{width:40px;height:40px;border-radius:50%;background:var(--o2) center/cover;flex:none;display:grid;place-items:center;font-size:20px;color:var(--o);font-weight:700}
+header .sub{color:var(--mute);font-size:13px}
+main{max-width:640px;margin:0 auto}
+section{display:none;padding:8px 16px 24px}section.on{display:block}
+.map{height:46vh;min-height:260px;border-radius:20px;overflow:hidden;background:var(--o2);border:1px solid var(--line);position:relative;z-index:0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.stat span{font-size:13px;color:var(--mute)}
+.go{display:block;width:100%;min-height:72px;border:0;border-radius:36px;background:var(--o);color:#fff;font-family:inherit;font-size:22px;font-weight:700;box-shadow:0 8px 20px -8px rgba(255,122,47,.8);cursor:pointer}
+.go.stop{background:var(--b);color:var(--bg);box-shadow:none}
+.go:active{transform:scale(.98)}
+.tip{font-size:13px;color:var(--mute);margin:10px 4px 0}
+.warn{background:var(--o2);border-radius:14px;padding:10px 12px;font-size:14px;margin-top:12px;display:none}
+.warn.on{display:block}
+h2{font-size:18px;margin:18px 4px 10px}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer;width:100%;text-align:left;color:inherit;font:inherit}
+.item .d{flex:none;width:48px;text-align:center;line-height:1.15}
+.item .d b{display:block;font-size:22px;color:var(--o)}
+.item .d small{font-size:12px;color:var(--mute)}
+.item .m{flex:1}.item .m div{font-size:13px;color:var(--mute)}
+.item .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;background:var(--card);border:1px dashed var(--line);border-radius:16px}
+.hero{background:var(--o);color:#fff;border-radius:24px;padding:22px 20px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
+.hero .ph{width:96px;height:96px;border-radius:50%;background:#ffffff33 center/cover;border:3px solid #fff;display:grid;place-items:center;font-size:40px;font-weight:700}
+.hero h3{margin:0;font-size:28px;line-height:1.1}
+.hero p{margin:4px 0 0;opacity:.9;font-size:14px}
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.big .stat b{font-size:clamp(20px,6vw,28px);white-space:normal}
+form{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input{font-family:inherit;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.btn{min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:15px;font-weight:600;padding:0 18px;cursor:pointer}
+.btn.pri{background:var(--o);border-color:var(--o);color:#fff}
+.btn.del{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{border:0;background:none;color:var(--mute);font-family:inherit;font-size:14px;font-weight:600;min-height:60px;display:grid;place-items:center;gap:0;cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--o)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .box{background:var(--bg);width:100%;max-width:640px;border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet .map{height:40vh}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.on{opacity:1}
+.leaflet-container{font:inherit;background:var(--o2)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="ava" id="hAva"></div>
+  <div><h1 id="hName">毛孩子日记</h1><div class="sub" id="hSub">记录每一次出门</div></div>
+</header>
+<main>
+  <section id="walk" class="on">
+    <div class="map" id="map"></div>
+    <div class="stats">
+      <div class="stat"><b id="sTime">00:00</b><span>时长</span></div>
+      <div class="stat"><b id="sDist">0 m</b><span>距离</span></div>
+      <div class="stat"><b id="sAcc">–</b><span>定位精度</span></div>
+    </div>
+    <button class="go" id="goBtn">出门遛狗</button>
+    <div class="warn" id="warn"></div>
+    <p class="tip" id="tip">出门时点一下，回家后再点一下。遛狗途中请让这个页面一直开着（会尽量保持屏幕常亮），手机锁屏后网页可能记不到路线。</p>
+  </section>
+
+  <section id="hist">
+    <div class="stats">
+      <div class="stat"><b id="wCount">0</b><span>本周次数</span></div>
+      <div class="stat"><b id="wTime">0分</b><span>本周时长</span></div>
+      <div class="stat"><b id="aDist">0 km</b><span>累计距离</span></div>
+    </div>
+    <div class="list" id="list"></div>
+    <h2>数据备份</h2>
+    <p class="tip" style="margin-top:0">数据只存在这台手机的浏览器里。换手机或清理浏览器前，先导出备份。</p>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="expBtn">导出备份</button>
+      <label class="btn" style="display:inline-grid;place-items:center;color:var(--ink)">导入备份<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+    </div>
+      <h2>版本</h2>
+    <div class="row" style="align-items:center"><span class="tip" style="margin:0" id="verTxt"></span><button class="btn" id="updBtn">检查更新</button></div>
+  </section>
+
+  <section id="pet">
+    <div class="hero">
+      <div class="ph" id="pPh"></div>
+      <div><h3 id="pName">我的狗狗</h3><p id="pLine">填好生日和到家日期，这里会显示它多大了</p></div>
+    </div>
+    <div class="big">
+      <div class="stat"><b id="pAge">–</b><span>年龄</span></div>
+      <div class="stat"><b id="pHome">–</b><span>来家天数</span></div>
+      <div class="stat"><b id="pWith">–</b><span>已经陪伴</span></div>
+      <div class="stat"><b id="pBday">–</b><span>下次生日</span></div>
+    </div>
+    <form id="pForm">
+      <label>名字<input id="fName" maxlength="20" placeholder="比如：豆豆"></label>
+      <label>品种（可不填）<input id="fBreed" maxlength="30" placeholder="比如：柯基"></label>
+      <label>生日<input type="date" id="fBirth"></label>
+      <label>到家日期<input type="date" id="fHome"></label>
+      <label>照片<input type="file" id="fPhoto" accept="image/*"></label>
+      <button class="btn pri" type="submit">保存</button>
+    </form>
+  </section>
+</main>
+
+<nav>
+  <button data-t="walk" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 1 3 4M11 15l-1-4"/></svg>遛狗</button>
+  <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>记录</button>
+  <button data-t="pet"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="9" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="14" cy="5" r="2"/><circle cx="18" cy="9" r="2"/><path d="M12 11c-3 0-6 4-6 7 0 2 2 2 3 2s2-1 3-1 2 1 3 1 3 0 3-2c0-3-3-7-6-7z"/></svg>档案</button>
+</nav>
+
+<div class="sheet" id="sheet"><div class="box">
+  <h2 id="dTitle" style="margin-top:4px"></h2>
+  <div class="map" id="dmap"></div>
+  <div class="stats">
+    <div class="stat"><b id="dTime"></b><span>时长</span></div>
+    <div class="stat"><b id="dDist"></b><span>距离</span></div>
+    <div class="stat"><b id="dSpan" style="font-size:17px;line-height:1.9"></b><span>时间段</span></div>
+  </div>
+  <div class="row"><button class="btn" id="dClose">关闭</button><button class="btn del" id="dDel">删除这次记录</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+{
+const KEY='petapp.v1';
+const $=id=>document.getElementById(id);
+let S={pet:{},walks:[],current:null};
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('保存失败：手机存储空间可能不足')}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+const pad=n=>String(n).padStart(2,'0');
+
+/* ---- 坐标：手机GPS是WGS84，高德底图是GCJ-02，画图前要转换 ---- */
+const PI=Math.PI,A=6378245,EE=0.00669342162296594323;
+const outCN=(la,lo)=>lo<72.004||lo>137.8347||la<0.8293||la>55.8271;
+function tLat(x,y){let r=-100+2*x+3*y+.2*y*y+.1*x*y+.2*Math.sqrt(Math.abs(x));r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(y*PI)+40*Math.sin(y/3*PI))*2/3;r+=(160*Math.sin(y/12*PI)+320*Math.sin(y*PI/30))*2/3;return r}
+function tLon(x,y){let r=300+x+2*y+.1*x*x+.1*x*y+.1*Math.sqrt(Math.abs(x));r+=(20*Math.sin(6*x*PI)+20*Math.sin(2*x*PI))*2/3;r+=(20*Math.sin(x*PI)+40*Math.sin(x/3*PI))*2/3;r+=(150*Math.sin(x/12*PI)+300*Math.sin(x/30*PI))*2/3;return r}
+function gcj(la,lo){if(outCN(la,lo))return[la,lo];let dLa=tLat(lo-105,la-35),dLo=tLon(lo-105,la-35);const rl=la/180*PI;let m=Math.sin(rl);m=1-EE*m*m;const sm=Math.sqrt(m);dLa=dLa*180/((A*(1-EE))/(m*sm)*PI);dLo=dLo*180/(A/sm*Math.cos(rl)*PI);return[la+dLa,lo+dLo]}
+const dist=(a,b)=>{const R=6371000,r=x=>x*PI/180,dLa=r(b[0]-a[0]),dLo=r(b[1]-a[1]);const h=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const fmtDist=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
+const fmtDur=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),mi=Math.floor(s%3600/60),se=s%60;return h?h+':'+pad(mi)+':'+pad(se):pad(mi)+':'+pad(se)};
+const fmtMin=ms=>{const m=Math.round(ms/60000);if(m<1)return'不到1分';return m<60?m+'分':Math.floor(m/60)+'时'+(m%60?m%60+'分':'')};
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+
+/* ---- 地图 ---- */
+const tileUrl='https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+function mkMap(el){const m=L.map(el,{zoomControl:false,attributionControl:true}).setView([39.909,116.397],15);m.attributionControl.setPrefix(false);L.tileLayer(tileUrl,{subdomains:'1234',maxZoom:18,attribution:'© 高德地图'}).addTo(m);return m}
+const map=mkMap('map');
+const line=L.polyline([],{color:'#ff7a2f',weight:6,opacity:.9}).addTo(map);
+const me=L.circleMarker([0,0],{radius:8,color:'#fff',weight:3,fillColor:'#2f4858',fillOpacity:1});
+let follow=true;map.on('dragstart',()=>follow=false);
+
+/* ---- 遛狗记录 ---- */
+let watchId=null,tick=null,wake=null;
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const BG=NATIVE?CAP.registerPlugin('BackgroundGeolocation'):null;
+let bgId=null,idleTimer=null;
+const adapt=l=>({coords:{latitude:l.latitude,longitude:l.longitude,accuracy:l.accuracy??99},timestamp:l.time||Date.now()});
+function nCb(l,err){if(err){if(err.code==='NOT_AUTHORIZED'){warn('没有定位权限。点这里打开设置，把“位置信息”设为允许（最好选“始终允许”）。');$('warn').onclick=()=>BG.openSettings()}else warn('暂时无法定位：'+(err.message||err.code));return}
+  if(l)onPos(adapt(l))}
+async function nWatch(bg){await nStop();const o={requestPermissions:true,stale:!bg,distanceFilter:bg?3:0};
+  if(bg){o.backgroundTitle='正在记录遛狗路线';o.backgroundMessage='回家后打开毛孩子日记，点“结束”';}
+  try{bgId=await BG.addWatcher(o,nCb)}catch(e){warn('定位启动失败：'+e.message)}
+  if(!bg){clearTimeout(idleTimer);idleTimer=setTimeout(()=>{if(!S.current)nStop()},90000)}}
+async function nStop(){clearTimeout(idleTimer);if(bgId!==null){const id=bgId;bgId=null;try{await BG.removeWatcher({id})}catch(e){}}}
+async function askNotif(){try{const LN=CAP.registerPlugin('LocalNotifications');const r=await LN.checkPermissions();if(r.display!=='granted')await LN.requestPermissions()}catch(e){}}
+const MAX_ACC=50,MIN_STEP=4;
+const pathDist=pts=>{let d=0;for(let i=1;i<pts.length;i++)d+=dist(pts[i-1],pts[i]);return d};
+async function keepAwake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.current)keepAwake()});
+function onPos(p){
+  const c=p.coords,acc=Math.round(c.accuracy);$('sAcc').textContent='±'+acc+' m';
+  const ll=gcj(c.latitude,c.longitude);me.setLatLng(ll);if(!map.hasLayer(me))me.addTo(map);
+  if(follow)map.setView(ll,Math.max(map.getZoom(),16));
+  if(!S.current)return;
+  if(acc>MAX_ACC){warn('GPS信号较弱（±'+acc+'米），这段先不计入路线');return}
+  warn('');
+  const pts=S.current.points,pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),p.timestamp,acc];
+  const last=pts[pts.length-1];
+  if(last&&dist(last,pt)<Math.max(MIN_STEP,acc/3))return;
+  pts.push(pt);line.addLatLng(ll);S.current.dist=pathDist(pts);save();upd();
+}
+function onErr(e){
+  if(e.code===1)warn('没有拿到定位权限。请在手机设置里允许浏览器使用“位置”，然后刷新本页。');
+  else if(e.code===3)warn('定位超时，正在继续尝试…可以走到空旷处。');
+  else warn('暂时无法定位：'+e.message);
+}
+function warn(m){$('warn').textContent=m;$('warn').classList.toggle('on',!!m)}
+function startWatch(){
+  if(NATIVE){nWatch(!!S.current);return}
+  if(!('geolocation' in navigator)){warn('这个浏览器不支持定位，只能记录时长。');return}
+  if(watchId===null)watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+function upd(){
+  const c=S.current;$('sTime').textContent=fmtDur(c?Date.now()-c.start:0);$('sDist').textContent=fmtDist(c?c.dist||0:0);
+  $('goBtn').textContent=c?'回家了，结束':'出门遛狗';$('goBtn').classList.toggle('stop',!!c);
+}
+function begin(){
+  S.current={start:Date.now(),points:[],dist:0};save();line.setLatLngs([]);follow=true;
+  if(NATIVE)askNotif();startWatch();keepAwake();tick=setInterval(upd,1000);upd();toast('开始记录，出发吧！');
+}
+function finish(){
+  const c=S.current;if(!c)return;const end=Date.now();
+  S.walks.unshift({id:c.start.toString(36),start:c.start,end,dur:end-c.start,dist:c.dist||0,points:c.points});
+  S.current=null;save();clearInterval(tick);tick=null;
+  try{wake&&wake.release()}catch(e){}wake=null;warn('');if(NATIVE)nStop();
+  upd();renderHist();toast('已保存：'+fmtMin(end-c.start)+'，'+fmtDist(c.dist||0));
+}
+$('goBtn').onclick=()=>S.current?finish():begin();
+
+/* ---- 历史 ---- */
+function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+function renderHist(){
+  const ws=weekStart(),wk=S.walks.filter(w=>w.start>=ws);
+  $('wCount').textContent=wk.length;$('wTime').textContent=fmtMin(wk.reduce((a,w)=>a+w.dur,0));
+  $('aDist').textContent=(S.walks.reduce((a,w)=>a+w.dist,0)/1000).toFixed(1)+' km';
+  const wd='日一二三四五六';
+  $('list').innerHTML=S.walks.length?S.walks.map(w=>{const d=new Date(w.start);return `<button class="item" data-id="${esc(w.id)}"><div class="d"><b>${d.getDate()}</b><small>${d.getMonth()+1}月</small></div><div class="m">星期${wd[d.getDay()]}<div>${hm(w.start)} – ${hm(w.end)}</div></div><div class="r"><b>${fmtMin(w.dur)}</b><div style="font-size:13px;color:var(--mute)">${fmtDist(w.dist)}</div></div></button>`}).join(''):'<div class="empty">还没有遛狗记录。<br>下次出门时，在“遛狗”页点一下开始吧。</div>';
+}
+$('list').onclick=e=>{const b=e.target.closest('.item');if(b)openWalk(b.dataset.id)};
+let dmap=null,dLayer=null,openId=null,delArm=false;
+function openWalk(id){
+  const w=S.walks.find(x=>x.id===id);if(!w)return;openId=id;delArm=false;$('dDel').textContent='删除这次记录';
+  const d=new Date(w.start);$('dTitle').textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 遛狗`;
+  $('dTime').textContent=fmtMin(w.dur);$('dDist').textContent=fmtDist(w.dist);$('dSpan').textContent=hm(w.start)+'–'+hm(w.end);
+  $('sheet').classList.add('on');
+  if(!dmap)dmap=mkMap('dmap');dmap.invalidateSize();if(dLayer)dLayer.remove();
+  const ll=w.points.map(p=>gcj(p[0],p[1]));dLayer=L.layerGroup().addTo(dmap);
+  if(ll.length){L.polyline(ll,{color:'#ff7a2f',weight:6}).addTo(dLayer);
+    L.circleMarker(ll[0],{radius:7,color:'#fff',weight:3,fillColor:'#2f9e44',fillOpacity:1}).bindTooltip('出发').addTo(dLayer);
+    L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#d9480f',fillOpacity:1}).bindTooltip('到家').addTo(dLayer);
+    ll.length>1?dmap.fitBounds(L.latLngBounds(ll),{padding:[30,30]}):dmap.setView(ll[0],16);
+  }else toast('这次没有记到路线，只有时长');
+}
+const closeSheet=()=>$('sheet').classList.remove('on');
+$('dClose').onclick=closeSheet;$('sheet').onclick=e=>{if(e.target.id==='sheet')closeSheet()};
+$('dDel').onclick=()=>{if(!delArm){delArm=true;$('dDel').textContent='再点一次确认删除';return}
+  S.walks=S.walks.filter(w=>w.id!==openId);save();renderHist();closeSheet();toast('已删除')};
+
+/* ---- 备份 ---- */
+$('expBtn').onclick=async()=>{const d0=new Date(),fn=`petdiary-backup-${d0.getFullYear()}${pad(d0.getMonth()+1)}${pad(d0.getDate())}.json`;
+  if(NATIVE){try{const FS=CAP.registerPlugin('Filesystem'),SH=CAP.registerPlugin('Share');
+    const r=await FS.writeFile({path:fn,data:JSON.stringify({...S,current:null}),directory:'CACHE',encoding:'utf8'});
+    await SH.share({title:'毛孩子日记备份',files:[r.uri]});}catch(e){if(!/cancel/i.test(e.message||''))toast('导出失败：'+(e.message||e))}return}
+  const b=new Blob([JSON.stringify({...S,current:null},null,1)],{type:'application/json'});const a=document.createElement('a');const d=new Date();a.href=URL.createObjectURL(b);a.download=`毛孩子日记备份-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.json`;document.body.appendChild(a);a.click();a.remove();toast('备份文件已生成')};
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.walks))throw 0;
+  const ids=new Set(S.walks.map(w=>w.id));const add=j.walks.filter(w=>w&&w.id&&!ids.has(w.id));S.walks=S.walks.concat(add).sort((a,b)=>b.start-a.start);
+  if(j.pet&&!S.pet.name)S.pet=j.pet;save();renderHist();renderPet();toast('导入了 '+add.length+' 次遛狗记录')}catch(err){toast('这个文件不是有效的备份')}e.target.value=''};
+
+/* ---- 宠物档案 ---- */
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+function ymd(from,to){let y=to.getFullYear()-from.getFullYear(),m=to.getMonth()-from.getMonth(),d=to.getDate()-from.getDate();
+  if(d<0){m--;d+=new Date(to.getFullYear(),to.getMonth(),0).getDate()}if(m<0){y--;m+=12}return{y,m,d}}
+const ymdTxt=o=>(o.y?o.y+'岁':'')+(o.m?o.m+'个月':'')+(!o.y&&o.d?o.d+'天':'')||'今天出生';
+const spanTxt=o=>(o.y?o.y+'年':'')+(o.m?o.m+'个月':'')+(o.d?o.d+'天':'')||'今天刚到家';
+function renderPet(){
+  const p=S.pet,t=today(),b=pd(p.birth),h=pd(p.home),name=p.name||'我的狗狗';
+  $('pName').textContent=name;$('hName').textContent=p.name?p.name+'的日记':'毛孩子日记';
+  for(const el of [$('pPh'),$('hAva')]){el.style.backgroundImage=p.photo?`url("${p.photo}")`:'';el.textContent=p.photo?'':(p.name?p.name.slice(0,1):'狗')}
+  let line=[];if(p.breed)line.push(p.breed);if(b)line.push(`${b.getFullYear()}年${b.getMonth()+1}月${b.getDate()}日出生`);if(h)line.push(`${h.getFullYear()}年${h.getMonth()+1}月${h.getDate()}日到家`);
+  $('pLine').textContent=line.length?line.join(' · '):'填好生日和到家日期，这里会显示它多大了';
+  $('pAge').textContent=b&&b<=t?ymdTxt(ymd(b,t)):'–';
+  $('pHome').textContent=h&&h<=t?'第 '+(Math.round((t-h)/864e5)+1)+' 天':'–';
+  $('pWith').textContent=h&&h<=t?spanTxt(ymd(h,t)):'–';
+  if(b){let n=new Date(t.getFullYear(),b.getMonth(),b.getDate());if(n<t)n=new Date(t.getFullYear()+1,b.getMonth(),b.getDate());const dd=Math.round((n-t)/864e5);
+    $('pBday').textContent=dd?dd+' 天后':'就是今天！'}else $('pBday').textContent='–';
+  $('hSub').textContent=b&&b<=t?ymdTxt(ymd(b,t))+(h&&h<=t?' · 来家第 '+(Math.round((t-h)/864e5)+1)+' 天':''):'记录每一次出门';
+  $('fName').value=p.name||'';$('fBreed').value=p.breed||'';$('fBirth').value=p.birth||'';$('fHome').value=p.home||'';
+}
+let newPhoto=null;
+$('fPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const s=360,c=document.createElement('canvas');c.width=c.height=s;const k=Math.max(s/img.width,s/img.height),w=img.width*k,h=img.height*k;c.getContext('2d').drawImage(img,(s-w)/2,(s-h)/2,w,h);newPhoto=c.toDataURL('image/jpeg',.82);URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f)};
+$('pForm').onsubmit=e=>{e.preventDefault();const b=$('fBirth').value,h=$('fHome').value;
+  if(b&&h&&h<b){toast('到家日期早于生日，请检查一下');return}
+  S.pet={...S.pet,name:$('fName').value.trim(),breed:$('fBreed').value.trim(),birth:b,home:h};if(newPhoto)S.pet.photo=newPhoto;newPhoto=null;$('fPhoto').value='';
+  save();renderPet();toast('已保存')};
+
+/* ---- 标签切换 ---- */
+const tabs=['walk','hist','pet'];
+function show(t){if(!tabs.includes(t))t='walk';for(const x of tabs)$(x).classList.toggle('on',x===t);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='walk')setTimeout(()=>map.invalidateSize(),0);if(t==='hist')renderHist()}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
+
+/* ---- 启动：如果上次遛狗没点结束（页面被关掉），接着记 ---- */
+renderPet();renderHist();
+if(S.current){line.setLatLngs(S.current.points.map(p=>gcj(p[0],p[1])));tick=setInterval(upd,1000);toast('接着上次的遛狗继续记录');keepAwake()}
+upd();startWatch();
+if(NATIVE)$('tip').textContent='出门时点一下，回家后再点一下。记录时可以锁屏放口袋，通知栏会显示“正在记录遛狗路线”。小米、华为、OPPO、vivo 等手机请在设置里允许本 App 后台运行、不限制省电，否则锁屏久了可能被系统停掉。';
+const U=window.PetUpdater;$('verTxt').textContent='当前版本 '+(U?U.version:'1.1.0');
+$('updBtn').onclick=async()=>{if(!U){toast('这个版本不支持在线更新');return}$('updBtn').disabled=true;$('updBtn').textContent='检查中…';
+  try{const r=await U.check(true);toast(r)}catch(e){toast('检查失败，请稍后再试')}$('updBtn').disabled=false;$('updBtn').textContent='检查更新'};
+window.__toast=toast;window.__petOK=1;
+}
+</script>
+</body>
+</html>
